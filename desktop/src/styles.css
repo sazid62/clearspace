@@ -1822,4 +1822,265 @@ button.disclosure:hover {
 
 .item-facts .file-icon {
   flex: none;
+/* ---------- Clipboard space ---------- */
+
+.clip-setting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 8px;
+}
+
+.clip-setting:hover {
+  background: var(--hover);
+}
+
+.clip-shortcut {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--field);
+  text-align: left;
+}
+
+.clip-shortcut.recording {
+  border-color: var(--c-orange);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-orange) 22%, transparent);
+}
+
+.clip-shortcut-keys {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.clip-shortcut.recording .clip-shortcut-keys {
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.clip-help {
+  margin: 6px 8px 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.clip-help.error {
+  color: var(--c-red);
+}
+
+.clip-help.warn {
+  color: var(--c-orange);
+}
+
+.clip-access {
+  margin: 14px 8px 0;
+}
+
+.clip-list {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 14px 18px 18px;
+  overflow-y: auto;
+}
+
+.clip-card {
+  flex: none;
+  padding: 10px 12px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: default;
+}
+
+.clip-card:hover {
+  background: var(--hover);
+}
+
+.clip-card:focus-visible {
+  outline: 2px solid var(--c-orange);
+  outline-offset: -1px;
+}
+
+.clip-card-text {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.clip-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 22px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.clip-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.clip-card:hover .hover-only {
+  opacity: 1;
+}
+
+.clip-hint,
+.clip-copied {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.clip-copied {
+  color: var(--c-green);
+  font-weight: 500;
+}
+
+/* ---------- Clipboard popup (its own window) ---------- */
+
+html.popup-window body {
+  background: var(--dialog);
+}
+
+.clip-popup {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.clip-popup-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  flex: none;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.clip-popup-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.clip-popup-list {
+  flex: 1;
+  min-height: 0;
+  padding: 6px;
+  overflow-y: auto;
+}
+
+.clip-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.clip-row.selected {
+  background: var(--c-orange);
+  color: white;
+}
+
+.clip-row-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.clip-row-time {
+  flex: none;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.clip-row.selected .clip-row-time {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.clip-popup-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 70px 30px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.clip-popup-footer {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  flex: none;
+  padding: 0 14px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.clip-popup-footer kbd {
+  margin-left: 6px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 10px;
+}
+
+.clip-popup-footer kbd:first-child {
+  margin-left: 0;
+}
+
+.clip-popup-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-orange);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.clip-popup-warn:hover {
+  text-decoration: underline;
 }
