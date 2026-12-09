@@ -175,6 +175,7 @@ pub fn run() {
             clean::clean_remove,
             clean::clean_remove_admin,
             clean::clean_exists,
+            clean::clean_last_opened,
             clean::clean_worktrees,
             clean::clean_open_settings,
             clean::apps_list,

@@ -240,32 +240,23 @@ async function cleanScenario() {
   click(".welcome .primary-button", "Start Scan");
   log(`scan finished: ${await until(() => cleaner.getSnapshot().phase === "ready", 30000)}`);
   const st = cleaner.getSnapshot();
-  log(`suggestions: ${st.suggestions.map((x) => `${x.title}/${x.safety}`).join(" | ")}`);
-  log(`large files: ${st.largeFiles.length}, folder rows: ${st.rows.length}`);
+  log(`items: ${st.items.map((x) => `${x.title}/${x.safety}/${x.module}`).join(" | ")}`);
+  log(`modules: ${cleaner.modules("").map((m) => `${m.id}=${m.count}`).join(",")}`);
   await sleep(500);
-  await snap("c2-suggestions");
+  await snap("c2-modules");
 
-  click(".hint .pill-button", "Select All Safe");
+  click(".results-bar .pill-button", "Select Safe Junk");
   await sleep(300);
   const picked = cleaner.selectionSummary();
   log(`selected after Select All Safe: ${picked.paths.map((p) => p.split(/[\\/]/).pop()).join(",")}`);
 
-  click(".segment", "Folders");
-  await sleep(400);
-  click(".clean-row button.disclosure");
-  await sleep(500);
-  log(`folder rows after opening the top folder: ${cleaner.getSnapshot().rows.length}`);
-  await snap("c3-folders");
-  click(".segment", "Large Files");
-  await sleep(400);
-  await snap("c4-large-files");
-  click(".segment", "Worktrees");
+  // Open every group to show its items.
+  document.querySelectorAll<HTMLElement>(".module-head").forEach((head) => head.click());
   await until(() => !cleaner.getSnapshot().worktreesPending, 20000);
   log(`worktrees: ${cleaner.getSnapshot().worktrees.filter((w) => !w.deleted).map((w) => `${w.name}@${w.branch} in ${w.repoName}`).join(" | ")}`);
-  await sleep(400);
-  await snap("c4-worktrees");
-  click(".segment", "Suggestions");
-  await sleep(300);
+  log(`open groups: ${document.querySelectorAll(".module.open").length}, item rows: ${document.querySelectorAll(".module-items .clean-row").length}`);
+  await sleep(500);
+  await snap("c3-modules-open");
 
   click(".action-bar .danger-button", "Delete Permanently");
   await sleep(500);
@@ -280,10 +271,10 @@ async function cleanScenario() {
   log(`removed items gone from disk: ${exists.every((e) => !e)}`);
   click(".dialog .primary-button", "Done");
   await sleep(400);
-  log(`suggestions after removal: ${cleaner.getSnapshot().suggestions.map((x) => x.title).join(" | ")}`);
+  log(`items after removal: ${cleaner.getSnapshot().items.map((x) => x.title).join(" | ")}`);
 
   // The guard refuses the scanned folder itself.
-  const root = cleaner.getSnapshot().rows[0]?.id ?? "";
+  const root = cleaner.getSnapshot().roots[0] ?? "";
   const refusal = await new Promise<string>((resolve) => {
     void import("./clean/api").then(({ api }) =>
       api.remove([{ path: root, size: 0 }], "permanent", "cleaner", (e) => {

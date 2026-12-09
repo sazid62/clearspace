@@ -6,9 +6,8 @@ The cross-platform Clearspace app for macOS, Windows and Linux, built with Tauri
 Spaces work as in Arc: each space has its own sidebar, and a two-finger swipe on the sidebar moves
 between them (on macOS the trackpad's real phases are read from AppKit, `src-tauri/src/swipe.rs`).
 
-- **Clean** — Disk Cleaner (scan, suggestions, folders, large files, git worktrees with the Docker
-  containers, volumes and images started from each; Trash/Recycle Bin or permanent delete,
-  administrator retry) and App Uninstaller (macOS .app bundles and their leftovers, Windows'
+- **Clean** — Disk Cleaner (one page of groups, biggest first; tick a whole group or open it and
+  pick items; Trash/Recycle Bin or permanent delete, administrator retry) and App Uninstaller (macOS .app bundles and their leftovers, Windows'
   installed programs via their own uninstaller, Linux packages via Flatpak/Snap/apt/dnf/pacman/zypper
   or AppImage). Platform rules live in `src-tauri/src/clean/`.
 - **Terminal** — groups, colored tabs, pins and startup commands, restored after a quit or restart.
@@ -35,6 +34,29 @@ reopens it and checks that everything came back, then scans a small fixture with
 (a project, a big log and a linked git worktree), deletes one item and opens the App Uninstaller
 without removing anything. Snapshots and logs land
 in the printed folder.
+
+## Disk Cleaner groups
+
+After a scan everything over 20 MB is sorted into groups (`src-tauri/src/clean/modules.rs`). Each
+path goes to the first group that claims it, in this order, so nothing is listed twice:
+
+1. **Git Worktrees** (below).
+2. **Cache & Junk**: known caches, the Trash, temporary folders (/tmp and the per-user temp folder),
+   Library folders of apps no longer installed (macOS: an identifier Spotlight knows no app for),
+   and every app's cache and logs folder.
+3. **Containers & VMs**: Docker and OrbStack disks, Colima, Lima, Podman, VM bundles, emulators.
+4. **Developer Files**: node_modules, build output, virtual environments, package stores, Xcode.
+5. **AI Models**: Ollama, LM Studio, Hugging Face.
+6. **Videos, Audio, Images & Photos, Documents, Installers & Archives**: single files by type,
+   anywhere except inside apps, document bundles, `.git`, Mail, Messages and macOS's own folders.
+   Photos, Music, TV, iMovie, Final Cut and Logic libraries are listed whole.
+7. **App Data** (macOS): each app's Application Support, container and group container folder.
+8. **Other Large Files**: any other single file, except program libraries.
+
+Each item shows the app that owns it (with its icon) or its folder, when it was modified and, on
+macOS, when it was last opened (Spotlight). Items marked *Check first* (whole container disks,
+VMs, app data, temp folders changed today, worktrees with uncommitted or unpushed work) are left
+out when the whole group is ticked.
 
 ## Worktrees
 

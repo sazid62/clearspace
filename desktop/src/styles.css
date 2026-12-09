@@ -1693,3 +1693,133 @@ button.disclosure:hover {
 .lazy-sentinel {
   height: 1px;
 }
+
+/* ---------- Disk Cleaner: one page of modules ---------- */
+
+.results-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.results-summary b {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.results-bar .pill-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+
+.clean-list.modules {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 16px;
+}
+
+.module {
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--hover) 45%, transparent);
+  overflow: hidden;
+}
+
+.module.open {
+  background: transparent;
+}
+
+.module-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 14px 10px 12px;
+  cursor: default;
+}
+
+.module-head:hover {
+  background: var(--hover);
+}
+
+.module-head.selected {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+
+.module.open .module-head {
+  border-bottom: 1px solid var(--line);
+}
+
+/* The module's logo: a colored rounded square, like a settings icon. */
+.module-logo {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 10px;
+  color: #fff;
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.25), 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.module-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.module-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.module-blurb,
+.module-counts {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.module-counts {
+  font-variant-numeric: tabular-nums;
+}
+
+.module-chevron {
+  flex: none;
+  color: var(--muted);
+  transition: transform 0.16s ease;
+}
+
+.module-chevron.open {
+  transform: rotate(90deg);
+}
+
+.module-items {
+  padding: 4px 6px 6px;
+}
+
+.module-items .hint.inline {
+  margin: 4px 6px 6px;
+}
+
+.item-row .file-icon {
+  margin-top: 1px;
+}
+
+.item-facts {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.item-facts .file-icon {
+  flex: none;
+}
