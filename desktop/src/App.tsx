@@ -8,6 +8,7 @@ import { TerminalSidebar } from "./TerminalSidebar";
 import { TerminalDetail } from "./TerminalDetail";
 import { TerminalDialogs } from "./Dialogs";
 import { TerminalModel } from "./terminalModel";
+import { ClipboardDetail, ClipboardSidebar } from "./clipboard/ClipboardSpace";
 import { loadSpace, saveSpace, SPACE_SPRING, SPACES, spaceIndex, type SpaceId } from "./spaces";
 import { matchShortcut, type Action } from "./shortcuts";
 
@@ -49,6 +50,7 @@ export function App() {
           break;
         case "space:clean":
         case "space:terminal":
+        case "space:clipboard":
           go(action.slice(6) as SpaceId);
           break;
         case "space:next":
@@ -100,12 +102,14 @@ export function App() {
         pages={{
           clean: <CleanSidebar tool={tool} onTool={setTool} />,
           terminal: <TerminalSidebar model={terminal} />,
+          clipboard: <ClipboardSidebar />,
         }}
       />
       <DetailStack space={space} swipe={swipe} direction={direction.current}>
         {{
           clean: <CleanDetail tool={tool} />,
           terminal: <TerminalDetail model={terminal} active={space === "terminal"} />,
+          clipboard: <ClipboardDetail />,
         }}
       </DetailStack>
       <TerminalDialogs model={terminal} />

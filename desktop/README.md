@@ -12,6 +12,23 @@ between them (on macOS the trackpad's real phases are read from AppKit, `src-tau
   installed programs via their own uninstaller, Linux packages via Flatpak/Snap/apt/dnf/pacman/zypper
   or AppImage). Platform rules live in `src-tauri/src/clean/`.
 - **Terminal** — groups, colored tabs, pins and startup commands, restored after a quit or restart.
+- **Clipboard** — the last 30 texts you copied in any app, newest first. Open them from the menu
+  bar icon or a global shortcut (⌥⌘V by default, Ctrl+Alt+V elsewhere; change it in the space's
+  sidebar), pick one with ↑/↓ and Return or a click, and it is pasted into the app you were in.
+
+## Clipboard history
+
+- Clearspace checks the clipboard's change counter twice a second; only text is kept, up to
+  256 KB a copy. Copying a text already in the list moves it to the top.
+- Copies that password managers mark as private (`org.nspasteboard.ConcealedType` and friends) are
+  never recorded. *Record copies* off pauses it.
+- Saved in `Clipboard/history.json` beside the Terminal folder, so it survives a restart.
+- With the menu bar icon up, closing the window keeps Clearspace running; Quit (⌘Q or the icon's
+  menu) ends it. *Open at login* starts it with only the icon showing.
+- Pasting into another app types ⌘V for you, which needs **Accessibility** (System Settings ›
+  Privacy & Security › Accessibility). Without it, choosing a copy only puts it on the clipboard.
+  Like Full Disk Access, turn it off and on again after installing a new build. On Windows and
+  Linux choosing a copy puts it on the clipboard and you press Ctrl+V.
 
 ## Build
 

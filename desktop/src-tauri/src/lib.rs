@@ -1,4 +1,5 @@
 mod clean;
+mod clipboard;
 mod cwd;
 mod pty;
 mod store;
@@ -77,7 +78,7 @@ fn quit_now(app: &AppHandle) {
 }
 
 /// Quit, window close, logout and restart all land here: ask the window to save, then quit.
-fn save_then_quit(app: &AppHandle) {
+pub(crate) fn save_then_quit(app: &AppHandle) {
     if SAVING.swap(true, Ordering::SeqCst) {
         return;
     }
@@ -117,6 +118,7 @@ fn mac_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     let view = SubmenuBuilder::new(app, "View")
         .item(&item("space:clean", "Clean", "Ctrl+1")?)
         .item(&item("space:terminal", "Terminal", "Ctrl+2")?)
+        .item(&item("space:clipboard", "Clipboard", "Ctrl+3")?)
         .separator()
         .item(&item("space:next", "Next Space", "Ctrl+Cmd+Right")?)
         .item(&item("space:prev", "Previous Space", "Ctrl+Cmd+Left")?)
@@ -136,6 +138,8 @@ pub fn run() {
     #[cfg(target_os = "macos")]
     let builder = builder.menu(mac_menu).on_menu_event(|app, event| match event.id().as_ref() {
         "quit" => save_then_quit(app),
+        // The menu bar icon's own menu handles these.
+        id if id.starts_with("clip:") => {}
         id => {
             let _ = app.emit("clearspace://menu", id);
         }
@@ -144,8 +148,12 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().with_handler(clipboard::on_shortcut).build())
+        // Started at login with --hidden: only the menu bar icon shows.
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .manage(pty::Ptys::default())
         .manage(clean::CleanState::default())
+        .manage(clipboard::Clipboard::load())
         .register_asynchronous_uri_scheme_protocol("icon", |_ctx, request, responder| {
             let uri = request.uri().clone();
             std::thread::spawn(move || responder.respond(clean::icon_response(&uri)));
@@ -184,6 +192,16 @@ pub fn run() {
             clean::apps_running,
             clean::apps_quit,
             clean::apps_uninstall,
+            clipboard::clipboard_state,
+            clipboard::clipboard_copy,
+            clipboard::clipboard_paste,
+            clipboard::clipboard_hide,
+            clipboard::clipboard_remove,
+            clipboard::clipboard_clear,
+            clipboard::clipboard_set_paused,
+            clipboard::clipboard_set_shortcut,
+            clipboard::clipboard_set_open_at_login,
+            clipboard::clipboard_open_accessibility,
         ])
         .setup(|app| {
             #[cfg(target_os = "macos")]
@@ -193,6 +211,17 @@ pub fn run() {
             }
             // Self-test windows stay in view so they keep rendering while someone uses the Mac
             // (a hidden web view pauses timers and animation frames).
+            // The self-test leaves the clipboard, menu bar and shortcuts alone and quits on close.
+            if selftest_mode().is_none() {
+                if let Err(e) = clipboard::install(app.handle()) {
+                    eprintln!("clipboard history unavailable: {e}");
+                }
+                if std::env::args().any(|a| a == "--hidden") {
+                    if let Some(window) = app.get_webview_window("main") {
+                        let _ = window.hide();
+                    }
+                }
+            }
             if selftest_mode().is_some() {
                 if let Some(window) = app.get_webview_window("main") {
                     let _ = window.set_always_on_top(true);
@@ -203,7 +232,17 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if window.label() == clipboard::POPUP {
+                clipboard::on_popup_event(window, event);
+                return;
+            }
             if let WindowEvent::CloseRequested { api, .. } = event {
+                // With the menu bar icon up, closing the window keeps the app (and its copies) running.
+                if clipboard::tray_active() {
+                    api.prevent_close();
+                    let _ = window.hide();
+                    return;
+                }
                 if !SAVED.load(Ordering::SeqCst) {
                     api.prevent_close();
                     save_then_quit(window.app_handle());
@@ -213,6 +252,15 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building Clearspace")
         .run(|app, event| {
+            // Clicking the Dock icon brings a hidden window back.
+            #[cfg(target_os = "macos")]
+            if let RunEvent::Reopen { has_visible_windows: false, .. } = event {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                }
+                return;
+            }
             if let RunEvent::ExitRequested { api, .. } = event {
                 if !SAVED.load(Ordering::SeqCst) {
                     api.prevent_exit();
