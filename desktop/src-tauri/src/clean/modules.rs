@@ -964,14 +964,16 @@ mod tests {
     #[test]
     fn finds_the_app_a_folder_belongs_to() {
         let apps = Apps::with(&[("net.whatsapp.WhatsApp", "WhatsApp"), ("com.tinyspeck.slackmacgap", "Slack"), ("dev.kdrag0n.MacVirt", "OrbStack")]);
-        let lib = "/Users/x/Library";
-        let name = |p: &str| owner(p, lib, &apps).and_then(|o| o.app.map(|a| a.name.clone()));
+        // The scanner hands over paths with this system's separator.
+        let native = |p: &str| p.replace('/', &SEP.to_string());
+        let lib = &native("/Users/x/Library");
+        let name = |p: &str| owner(&native(p), lib, &apps).and_then(|o| o.app.map(|a| a.name.clone()));
         assert_eq!(name("/Users/x/Library/Group Containers/group.net.whatsapp.WhatsApp.shared/Message/Media/a.mp4").as_deref(), Some("WhatsApp"));
         assert_eq!(name("/Users/x/Library/Group Containers/HUAQ24HBR6.dev.orbstack/data/data.img.raw").as_deref(), Some("OrbStack"));
         assert_eq!(name("/Users/x/Library/Caches/com.tinyspeck.slackmacgap.ShipIt").as_deref(), Some("Slack"));
         assert_eq!(name("/Users/x/Library/Application Support/Slack").as_deref(), Some("Slack"));
         assert_eq!(name("/Users/x/Library/Containers/com.gone.app/Data").as_deref(), None);
-        assert!(owner("/Users/x/Documents/a.mp4", lib, &apps).is_none());
+        assert!(owner(&native("/Users/x/Documents/a.mp4"), lib, &apps).is_none());
     }
 
     #[test]
