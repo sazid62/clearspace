@@ -1,4 +1,4 @@
-//! The Clean space: Disk Cleaner (scan, suggestions, removal) and App Uninstaller, on every platform.
+//! The Clean space: Disk Cleaner (scan, modules, removal) and App Uninstaller, on every platform.
 //! Heavy work runs on its own threads and streams results to the window over channels.
 
 pub mod apps;
@@ -6,9 +6,9 @@ pub mod fsx;
 pub mod guard;
 #[cfg(target_os = "macos")]
 pub mod mac;
+pub mod modules;
 pub mod remove;
 pub mod scan;
-pub mod suggest;
 pub mod temp;
 pub mod worktrees;
 
@@ -71,7 +71,7 @@ fn storage() -> Storage {
 pub enum ScanEvent {
     Progress { files: u64, folder: String },
     #[serde(rename_all = "camelCase")]
-    Done { root: scan::Node, large_files: Vec<scan::LargeFile>, suggestions: Vec<suggest::Suggestion>, worktrees: Vec<worktrees::Worktree>, files: u64, millis: u64, emptied: Vec<String> },
+    Done { items: Vec<modules::Item>, worktrees: Vec<worktrees::Worktree>, roots: Vec<String>, total: u64, files: u64, millis: u64, emptied: Vec<String> },
     Cancelled,
 }
 
@@ -92,9 +92,10 @@ pub fn clean_scan(state: tauri::State<'_, CleanState>, events: Channel<ScanEvent
             let roots = scan::roots();
             match scan::Scanner::new(&cancel, &mut progress).run(&roots) {
                 Some(result) => {
-                    let suggestions = suggest::suggestions(&result);
                     let worktrees = worktrees::find(&result);
-                    let _ = events.send(ScanEvent::Done { emptied: temp::emptied_folders(), suggestions, worktrees, files: result.file_count, millis: result.millis, large_files: result.large_files, root: result.root });
+                    let roots: Vec<String> = result.root.children.iter().map(|n| n.path.clone()).collect();
+                    let items = modules::sort(&result, &worktrees, &roots, &modules::Apps::installed());
+                    let _ = events.send(ScanEvent::Done { emptied: temp::emptied_folders(), items, worktrees, roots, total: result.root.size, files: result.file_count, millis: result.millis });
                 }
                 None => {
                     let _ = events.send(ScanEvent::Cancelled);
@@ -189,6 +190,12 @@ pub fn clean_worktrees(worktrees: Vec<worktrees::Worktree>, events: Channel<work
             let _ = events.send(event);
         });
     });
+}
+
+/// When each file was last opened (0 when unknown), for the "opened 3 weeks ago" line.
+#[tauri::command]
+pub async fn clean_last_opened(paths: Vec<String>) -> Vec<i64> {
+    tauri::async_runtime::spawn_blocking(move || modules::last_opened(&paths)).await.unwrap_or_default()
 }
 
 #[tauri::command]

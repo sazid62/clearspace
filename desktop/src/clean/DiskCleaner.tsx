@@ -1,8 +1,8 @@
-import { useState, useSyncExternalStore, type ReactNode } from "react";
-import { Box, ChevronRight, CircleDashed, CheckCircle2, Clock, Database, Folder, GitBranch, Home, LayoutGrid, Layers, RotateCw, Search, ShieldAlert, Sparkles, Trash2, XCircle, type LucideIcon } from "lucide-react";
-import { abbreviate, api, bytes, isDocker, nameOf, parentOf, plural, relative, words, type Storage } from "./api";
-import { worktreeParts, worktreeSize, type CleanerModel, type TreeRow, type WorktreeGroup } from "./cleanerModel";
-import { Checkbox, ConfirmDialog, FileIcon, Hero, LazyList, Pill, RemovalPanel, SearchField, Segmented, SizeColumn, Spinner, UsageBar, showFileMenu } from "./ui";
+import { useState, useSyncExternalStore } from "react";
+import { AppWindow, Archive, Box, Brain, ChevronRight, CircleDashed, CheckCircle2, Clock, CodeXml, Container, Database, File, FileText, Film, Folder, GitBranch, Home, Image, LayoutGrid, Layers, Music, RotateCw, Search, ShieldAlert, Sparkles, Trash2, XCircle, type LucideIcon } from "lucide-react";
+import { abbreviate, api, bytes, isDocker, plural, relative, words, type ModuleId, type ModuleItem, type Storage } from "./api";
+import { worktreeParts, worktreeSize, type CleanerModel, type ModuleView, type WorktreeGroup } from "./cleanerModel";
+import { Checkbox, ConfirmDialog, FileIcon, Hero, LazyList, Pill, RemovalPanel, SearchField, SizeColumn, Spinner, UsageBar, showFileMenu } from "./ui";
 import type { Mode } from "./api";
 import { isMac, os } from "../platform";
 
@@ -25,7 +25,7 @@ export function DiskCleaner({ model, storage }: { model: CleanerModel; storage?:
         </div>
         {s.phase === "ready" && (
           <div className="toolbar">
-            <SearchField value={s.query} onChange={model.setQuery} placeholder="Filter by name or path" />
+            <SearchField value={s.query} onChange={model.setQuery} placeholder="Search every group" />
             <button className="icon-button" title="Scan again" disabled={!!s.removal} onClick={() => model.startScan()}>
               <RotateCw size={15} />
             </button>
@@ -125,22 +125,40 @@ function Scanning({ files, folder, onCancel }: { files: number; folder: string; 
   );
 }
 
+/** What each module is, how it looks, and what it holds. */
+const MODULES: Record<ModuleId, { title: string; blurb: () => string; icon: LucideIcon; tint: string }> = {
+  junk: { title: "Cache & Junk", blurb: () => "App caches, temporary files, logs, the Trash and leftovers of removed apps", icon: Sparkles, tint: "linear-gradient(135deg, #ffb340, #ff6b3d)" },
+  worktrees: { title: "Git Worktrees", blurb: () => "Extra checkouts, with the Docker containers started from each", icon: GitBranch, tint: "linear-gradient(135deg, #c77dff, #7b3fe4)" },
+  containers: { title: "Containers & VMs", blurb: () => "Docker and OrbStack disks, virtual machines and emulators", icon: Container, tint: "linear-gradient(135deg, #4facfe, #1a6dd6)" },
+  developer: { title: "Developer Files", blurb: () => "node_modules, build output, package stores, Xcode and simulator data", icon: CodeXml, tint: "linear-gradient(135deg, #34d1bf, #0e8f86)" },
+  ai: { title: "AI Models", blurb: () => "Models downloaded by Ollama, LM Studio and Hugging Face", icon: Brain, tint: "linear-gradient(135deg, #8e9bff, #4b4fd6)" },
+  videos: { title: "Videos", blurb: () => `Every video over 20 MB on this ${words().computer}, wherever it is`, icon: Film, tint: "linear-gradient(135deg, #ff6b81, #e0234e)" },
+  audio: { title: "Audio", blurb: () => "Music, recordings and audio projects", icon: Music, tint: "linear-gradient(135deg, #ff8ad8, #d63aa8)" },
+  images: { title: "Images & Photos", blurb: () => "Photos, RAW files, PSDs and photo libraries", icon: Image, tint: "linear-gradient(135deg, #5fd36b, #23a047)" },
+  documents: { title: "Documents", blurb: () => "PDFs, slides, spreadsheets and e-books", icon: FileText, tint: "linear-gradient(135deg, #6ec3ff, #2f8ccf)" },
+  archives: { title: "Installers & Archives", blurb: () => "Disk images, installers and zip files", icon: Archive, tint: "linear-gradient(135deg, #d7a86e, #9c6a35)" },
+  appData: { title: "App Data", blurb: () => "What each app keeps for itself; best cleared from inside the app", icon: AppWindow, tint: "linear-gradient(135deg, #9aa3b2, #5d6676)" },
+  other: { title: "Other Large Files", blurb: () => "Single files over 20 MB that fit no other group", icon: File, tint: "linear-gradient(135deg, #b8b8c0, #77777f)" },
+};
+
 function Results({ model, storage }: { model: CleanerModel; storage?: Storage }) {
   const s = useSyncExternalStore(model.subscribe, model.getSnapshot);
+  const modules = model.modules(s.query);
+  const total = modules.reduce((n, m) => n + m.size, 0);
+  const largest = Math.max(modules[0]?.size ?? 1, 1);
+  const safe = model.safeSize();
   return (
     <>
       <div className="results-bar">
-        <Segmented
-          id="cleaner"
-          value={s.tab}
-          onChange={model.setTab}
-          options={[
-            { value: "suggestions", label: "Suggestions" },
-            { value: "folders", label: "Folders" },
-            { value: "files", label: "Large Files" },
-            { value: "worktrees", label: "Worktrees" },
-          ]}
-        />
+        <div className="results-summary">
+          <b className="numeric">{s.query ? `${bytes(total)} matches` : `${bytes(total)} found in ${plural(modules.length, "group")}`}</b>
+          <span className="muted">Tick a group to clean all of it, or open it to pick items.</span>
+        </div>
+        {safe > 0 && !s.query && (
+          <button className="pill-button" title="Ticks every cache and build folder that comes back on its own" onClick={() => model.selectAllSafe()}>
+            <Sparkles size={12} /> Select Safe Junk ({bytes(safe)})
+          </button>
+        )}
         {storage && (
           <div className="compact-storage">
             <span className="numeric">
@@ -150,21 +168,14 @@ function Results({ model, storage }: { model: CleanerModel; storage?: Storage })
           </div>
         )}
       </div>
-      {s.tab === "suggestions" && <Suggestions model={model} />}
-      {s.tab === "folders" && <Folders model={model} />}
-      {s.tab === "files" && <LargeFiles model={model} />}
-      {s.tab === "worktrees" && <Worktrees model={model} />}
+      <div className="clean-list modules">
+        {modules.map((m) => (
+          <ModuleCard key={m.id} model={model} module={m} largest={largest} open={s.expanded.has(m.id) || !!s.query} />
+        ))}
+        {modules.length === 0 && (s.query ? <EmptyList title="No matches" text={`Nothing matches “${s.query}”.`} /> : <EmptyList title="Nothing to clean" text="Nothing over 20 MB worth cleaning was found." />)}
+      </div>
       <ActionBar model={model} />
     </>
-  );
-}
-
-function Hint({ children, action }: { children: ReactNode; action?: ReactNode }) {
-  return (
-    <div className="hint">
-      <span>{children}</span>
-      {action}
-    </div>
   );
 }
 
@@ -178,94 +189,102 @@ function EmptyList({ title, text }: { title: string; text: string }) {
   );
 }
 
-function Suggestions({ model }: { model: CleanerModel }) {
+/** One group: its logo, what it is, its total; open it to see every item, biggest first. */
+function ModuleCard({ model, module: m, largest, open }: { model: CleanerModel; module: ModuleView; largest: number; open: boolean }) {
   const s = useSyncExternalStore(model.subscribe, model.getSnapshot);
-  const q = s.query.toLowerCase();
-  const items = q ? s.suggestions.filter((x) => x.title.toLowerCase().includes(q) || x.path.toLowerCase().includes(q)) : s.suggestions;
-  const largest = Math.max(items[0]?.size ?? 1, 1);
-  const safe = model.safeSize();
+  const meta = MODULES[m.id];
+  const Icon = meta.icon;
+  const state = model.moduleSelection(m);
+  const tickable = model.canTickModule(m);
+  const careful = model.carefulCount(m);
+  const picked = model.moduleSelectedSize(m);
+  const itemLargest = Math.max(m.items[0]?.size ?? 1, 1);
+  const counts = [plural(m.count, m.id === "worktrees" ? "worktree" : "item"), careful > 0 ? `${careful.toLocaleString()} to check yourself` : ""].filter(Boolean).join(" · ");
   return (
-    <>
-      <Hint action={safe > 0 && <button className="pill-button" onClick={() => model.selectAllSafe()}>Select All Safe ({bytes(safe)})</button>}>
-        Caches, project build folders, git worktrees, temp leftovers, videos and downloads. <b>Safe</b> items come back on their own; check the rest before removing. Quit browsers before removing their caches.
-      </Hint>
-      <div className="clean-list">
-        <LazyList
-          items={items}
-          resetKey={s.query}
-          render={(x) => <CleanerRow key={x.path} model={model} path={x.path} size={x.size} title={x.title} subtitle={abbreviate(x.path)} note={x.note} safety={x.safety} fraction={x.size / largest} />}
+    <section className={"module" + (open ? " open" : "")}>
+      <div className={"module-head" + (state === "all" ? " selected" : "")} onClick={() => model.toggleExpanded(m.id)}>
+        <Checkbox
+          checked={state === "all"}
+          mixed={state === "some"}
+          disabled={!tickable && state === "none"}
+          title={tickable ? (careful > 0 ? `Select everything except the ${plural(careful, "item")} marked Check first` : "Select everything in this group") : "Everything here needs a look first. Open the group and tick items one by one."}
+          onChange={(on) => model.setModuleSelected(m, on && tickable)}
         />
-        {items.length === 0 &&
-          (q ? <EmptyList title="No matches" text={`Nothing matches “${s.query}”.`} /> : <EmptyList title="Nothing to suggest" text="Nothing over 20 MB worth cleaning was found. Try the Folders and Large Files views." />)}
+        <span className="module-logo" style={{ background: meta.tint }}>
+          <Icon size={19} strokeWidth={1.9} />
+        </span>
+        <div className="module-text">
+          <div className="module-title">{meta.title}</div>
+          <div className="module-blurb ellipsis">{meta.blurb()}</div>
+          <div className="module-counts">
+            {counts}
+            {picked > 0 && <span className="accent"> · {bytes(picked)} selected</span>}
+          </div>
+        </div>
+        <SizeColumn size={m.size} fraction={m.size / largest} />
+        <ChevronRight size={15} strokeWidth={2.4} className={"chevron module-chevron" + (open ? " open" : "")} />
       </div>
-    </>
+      {open && (
+        <div className="module-items">
+          {m.id === "worktrees" ? (
+            <WorktreeList model={model} worktrees={m.worktrees} />
+          ) : (
+            <LazyList items={m.items} step={60} resetKey={s.query} render={(item) => <ItemRow key={item.path} model={model} item={item} fraction={item.size / itemLargest} opened={s.opened.get(item.path)} />} />
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 
-function Folders({ model }: { model: CleanerModel }) {
+/** Modules whose items are files of one kind show the file's own icon; the rest show their app's. */
+const BY_FILE_TYPE = new Set<ModuleId>(["videos", "audio", "images", "documents", "archives", "other"]);
+
+function ItemRow({ model, item, fraction, opened }: { model: CleanerModel; item: ModuleItem; fraction: number; opened?: number }) {
   const s = useSyncExternalStore(model.subscribe, model.getSnapshot);
-  const searching = s.query.length > 0;
-  const matches = searching ? model.folderMatches(s.query) : [];
-  const largest = Math.max(matches[0]?.size ?? 1, 1);
+  const covered = model.isCovered(item.path);
+  const selected = covered || s.selection.has(item.path);
+  const iconPath = item.app && !BY_FILE_TYPE.has(item.module) ? item.app : item.path;
+  const when = [item.modified ? `${item.dir ? "changed" : "modified"} ${relative(item.modified)}` : "", opened ? `opened ${relative(opened)}` : ""].filter(Boolean).join(" · ");
+  return (
+    <div
+      className={"clean-row tall item-row" + (selected ? " selected" : "")}
+      onClick={() => !covered && model.setSelected(item.path, item.size, !selected)}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        void showFileMenu(item.path);
+      }}
+    >
+      <Checkbox checked={selected} disabled={covered} title={covered ? "Included because a folder around it is selected" : "Select to remove"} onChange={(on) => model.setSelected(item.path, item.size, on)} />
+      <FileIcon path={iconPath} size={30} dir={item.dir && iconPath === item.path} />
+      <div className="clean-text">
+        <div className="clean-title">
+          <span className="ellipsis" title={item.path}>
+            {item.title}
+          </span>
+          {item.safety === "safe" && <Pill text="Safe" tone="green" title="Comes back on its own when needed." />}
+          {item.tag && <Pill text={item.tag} tone="orange" />}
+          {item.careful && <Pill text="Check first" tone="gray" title="Not ticked with the rest of the group. Tick it yourself if you're sure." />}
+        </div>
+        <div className="clean-subtitle item-facts" title={abbreviate(item.path)}>
+          {item.app && BY_FILE_TYPE.has(item.module) && <FileIcon path={item.app} size={13} />}
+          <span className="ellipsis">{[item.place, when].filter(Boolean).join(" · ")}</span>
+        </div>
+        {item.note && <div className="clean-note">{item.note}</div>}
+      </div>
+      <SizeColumn size={item.size} fraction={fraction} />
+    </div>
+  );
+}
+
+function WorktreeList({ model, worktrees }: { model: CleanerModel; worktrees: WorktreeGroup[] }) {
+  const s = useSyncExternalStore(model.subscribe, model.getSnapshot);
+  const largest = Math.max(worktrees[0] ? worktreeSize(worktrees[0]) : 1, 1);
+  const note = s.worktreesPending ? "Asking git and Docker…" : DOCKER_NOTE[s.docker ?? "missing"].trim();
   return (
     <>
-      <Hint>{searching ? "Folders and files over 20 MB whose name matches." : "Everything is sorted biggest first. Open a folder to look inside; items under 20 MB are grouped as small items."}</Hint>
-      <div className="clean-list">
-        {searching ? (
-          <LazyList items={matches} resetKey={s.query} render={(n) => <CleanerRow key={n.path} model={model} path={n.path} size={n.size} title={n.name} subtitle={abbreviate(parentOf(n.path))} dir={n.dir} fraction={n.size / largest} />} />
-        ) : (
-          <LazyList items={s.rows} render={(row) => <TreeRowView key={row.id} model={model} row={row} />} />
-        )}
-        {searching && matches.length === 0 && <EmptyList title="No matches" text={`Nothing over 20 MB is named “${s.query}”.`} />}
-      </div>
-    </>
-  );
-}
-
-function TreeRowView({ model, row }: { model: CleanerModel; row: TreeRow }) {
-  const s = useSyncExternalStore(model.subscribe, model.getSnapshot);
-  if (row.kind === "small") {
-    return (
-      <div className="clean-row small-items" style={{ paddingLeft: 12 + 26 + 20 + row.depth * 18 }}>
-        <Layers size={18} className="muted" />
-        <span className="row-title muted italic">Small items (under 20 MB each)</span>
-        <SizeColumn size={row.size} fraction={row.fraction} muted />
-      </div>
-    );
-  }
-  const n = row.node;
-  const openable = n.dir && (n.children.length > 0 || n.small > 0);
-  return (
-    <CleanerRow
-      model={model}
-      path={n.path}
-      size={n.size}
-      title={n.name}
-      subtitle={row.depth === 0 ? abbreviate(n.path) : undefined}
-      dir={n.dir}
-      fraction={row.fraction}
-      depth={row.depth}
-      disclosure={openable ? (s.expanded.has(n.path) ? "open" : "closed") : "leaf"}
-    />
-  );
-}
-
-function LargeFiles({ model }: { model: CleanerModel }) {
-  const s = useSyncExternalStore(model.subscribe, model.getSnapshot);
-  const q = s.query.toLowerCase();
-  const files = q ? s.largeFiles.filter((f) => f.path.toLowerCase().includes(q)) : s.largeFiles;
-  const largest = Math.max(files[0]?.size ?? 1, 1);
-  return (
-    <>
-      <Hint>Single files over 20 MB, biggest first.</Hint>
-      <div className="clean-list">
-        <LazyList
-          items={files}
-          resetKey={s.query}
-          render={(f) => <CleanerRow key={f.path} model={model} path={f.path} size={f.size} title={nameOf(f.path)} subtitle={`${abbreviate(parentOf(f.path))} · modified ${relative(f.modified)}`} fraction={f.size / largest} />}
-        />
-        {files.length === 0 && (q ? <EmptyList title="No matches" text={`No large file matches “${s.query}”.`} /> : <EmptyList title="No large files" text="No single file over 20 MB was found." />)}
-      </div>
+      {note && <div className="hint inline">{note}</div>}
+      <LazyList items={worktrees} step={60} resetKey={s.query} render={(w) => <WorktreeRows key={w.path} model={model} worktree={w} largest={largest} />} />
     </>
   );
 }
@@ -276,32 +295,6 @@ const DOCKER_NOTE = {
   stopped: " Docker isn't running, so containers, volumes and images aren't listed.",
   remote: " Docker is set to another computer, so its containers, volumes and images aren't listed.",
 };
-
-function Worktrees({ model }: { model: CleanerModel }) {
-  const s = useSyncExternalStore(model.subscribe, model.getSnapshot);
-  const list = model.worktreeList(s.query);
-  const largest = Math.max(list[0] ? worktreeSize(list[0]) : 1, 1);
-  const merged = model.mergedSize();
-  return (
-    <>
-      <Hint action={merged > 0 && <button className="pill-button" onClick={() => model.selectMerged()}>Select Merged ({bytes(merged)})</button>}>
-        Every extra checkout made with git worktree, wherever it is, with the Docker containers, volumes and images started from it. <b>Merged</b> ones hold nothing that isn't in the main branch already.
-        {s.worktreesPending ? " Asking git and Docker…" : DOCKER_NOTE[s.docker ?? "missing"]}
-      </Hint>
-      <div className="clean-list">
-        <LazyList items={list} step={60} resetKey={s.query} render={(w) => <WorktreeRows key={w.path} model={model} worktree={w} largest={largest} />} />
-        {list.length === 0 &&
-          (s.query ? (
-            <EmptyList title="No matches" text={`No worktree matches “${s.query}”.`} />
-          ) : s.worktreesPending ? (
-            <EmptyList title="Looking for leftovers" text="No worktree folders were found. Checking Docker for containers left by deleted ones…" />
-          ) : (
-            <EmptyList title="No worktrees" text="No git worktree was found in the scanned folders, and Docker holds nothing for a deleted one." />
-          ))}
-      </div>
-    </>
-  );
-}
 
 type Badge = { text: string; tone: "green" | "orange" | "gray"; title: string };
 
@@ -390,78 +383,6 @@ function WorktreeRows({ model, worktree: w, largest }: { model: CleanerModel; wo
   );
 }
 
-function CleanerRow({
-  model,
-  path,
-  size,
-  title,
-  subtitle,
-  note,
-  safety,
-  dir,
-  fraction,
-  depth = 0,
-  disclosure,
-}: {
-  model: CleanerModel;
-  path: string;
-  size: number;
-  title: string;
-  subtitle?: string;
-  note?: string;
-  safety?: "safe" | "review";
-  dir?: boolean;
-  fraction: number;
-  depth?: number;
-  /** Absent in flat lists. */
-  disclosure?: "leaf" | "closed" | "open";
-}) {
-  const s = useSyncExternalStore(model.subscribe, model.getSnapshot);
-  const covered = model.isCovered(path);
-  const selected = covered || s.selection.has(path);
-  return (
-    <div
-      className={"clean-row" + (selected ? " selected" : "") + (note ? " tall" : "")}
-      onClick={() => !covered && model.setSelected(path, size, !selected)}
-      onDoubleClick={() => disclosure && disclosure !== "leaf" && model.toggleExpanded(path)}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        void showFileMenu(path);
-      }}
-    >
-      <Checkbox checked={selected} disabled={covered} title={covered ? "Included because its folder is selected" : "Select to remove"} onChange={(on) => model.setSelected(path, size, on)} />
-      {disclosure && (
-        <span style={{ paddingLeft: depth * 18 }} className="disclosure-wrap">
-          {disclosure === "leaf" ? (
-            <span className="disclosure" />
-          ) : (
-            <button
-              className="disclosure"
-              aria-label={disclosure === "open" ? "Collapse" : "Expand"}
-              onClick={(e) => {
-                e.stopPropagation();
-                model.toggleExpanded(path);
-              }}
-            >
-              <ChevronRight size={12} strokeWidth={2.6} className={"chevron" + (disclosure === "open" ? " open" : "")} />
-            </button>
-          )}
-        </span>
-      )}
-      <FileIcon path={path} size={26} dir={dir ?? !/\.[a-z0-9]{1,5}$/i.test(path)} />
-      <div className="clean-text">
-        <div className="clean-title">
-          <span className="ellipsis">{title}</span>
-          {safety && <Pill text={safety === "safe" ? "Safe" : "Review"} tone={safety === "safe" ? "green" : "orange"} />}
-        </div>
-        {subtitle && <div className="clean-subtitle ellipsis">{subtitle}</div>}
-        {note && <div className="clean-note">{note}</div>}
-      </div>
-      <SizeColumn size={size} fraction={fraction} />
-    </div>
-  );
-}
-
 function ActionBar({ model }: { model: CleanerModel }) {
   const s = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const [pending, setPending] = useState<Mode>();
@@ -471,7 +392,7 @@ function ActionBar({ model }: { model: CleanerModel }) {
   const what = `${plural(count, "item")} (${bytes(summary.size)})`;
   const lines = summary.paths.slice(0, 8).map(abbreviate);
   if (count > 8) lines.push(`…and ${count - 8} more`);
-  const emptiesTrash = summary.paths.some((p) => s.suggestions.some((x) => x.path === p && x.title === "Trash contents"));
+  const emptiesTrash = summary.paths.some((p) => s.items.some((x) => x.path === p && x.title === "Trash"));
   const uncommitted = model.uncommittedSelected();
   const notes = [
     emptiesTrash ? `The ${w.trash} will be emptied permanently.` : "",

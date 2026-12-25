@@ -3,31 +3,28 @@ import { home, os } from "../platform";
 
 // ---------- Types shared with src-tauri/src/clean ----------
 
-export interface FsNode {
-  path: string;
-  name: string;
-  dir: boolean;
-  size: number;
-  /** Total of the children under 20 MB, shown as one "small items" row. */
-  small: number;
-  children: FsNode[];
-}
-
-export interface LargeFile {
-  path: string;
-  size: number;
-  /** Seconds since 1970. */
-  modified: number;
-}
-
 export type Safety = "safe" | "review";
 
-export interface Suggestion {
+export type ModuleId = "junk" | "worktrees" | "containers" | "developer" | "ai" | "videos" | "audio" | "images" | "documents" | "archives" | "appData" | "other";
+
+/** One thing the scan found, in the module that claimed it (src-tauri/src/clean/modules.rs). */
+export interface ModuleItem {
   path: string;
+  module: Exclude<ModuleId, "worktrees">;
   title: string;
+  dir: boolean;
+  size: number;
+  /** Seconds since 1970; 0 when unknown. */
+  modified: number;
+  /** The app that owns it, or its folder, in words. */
+  place: string;
+  /** The owning app's bundle, whose icon stands for the item. */
+  app: string | null;
   note: string;
   safety: Safety;
-  size: number;
+  /** Not ticked with the rest of its module. */
+  careful: boolean;
+  tag: string | null;
 }
 
 /** A linked git worktree found by the scan, or a deleted folder Docker still holds things for. */
@@ -82,7 +79,7 @@ export type WorktreeEvent =
 
 export type ScanEvent =
   | { kind: "progress"; files: number; folder: string }
-  | { kind: "done"; root: FsNode; largeFiles: LargeFile[]; suggestions: Suggestion[]; worktrees: Worktree[]; files: number; millis: number; emptied: string[] }
+  | { kind: "done"; items: ModuleItem[]; worktrees: Worktree[]; roots: string[]; total: number; files: number; millis: number; emptied: string[] }
   | { kind: "cancelled" };
 
 export interface Storage {
@@ -145,6 +142,7 @@ export const api = {
   },
   removeAsAdmin: (paths: string[], mode: Mode) => invoke<AdminResult>("clean_remove_admin", { paths, mode }),
   exists: (paths: string[]) => invoke<boolean[]>("clean_exists", { paths }),
+  lastOpened: (paths: string[]) => invoke<number[]>("clean_last_opened", { paths }),
   worktrees: (worktrees: Worktree[], onEvent: (e: WorktreeEvent) => void) => {
     const events = new Channel<WorktreeEvent>();
     events.onmessage = onEvent;

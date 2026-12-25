@@ -1,9 +1,9 @@
 import { isMac } from "./platform";
 
-export type Action = "newTab" | "closeTab" | "nextTab" | "prevTab" | "newGroup" | "space:clean" | "space:terminal";
+export type Action = "newTab" | "closeTab" | "nextTab" | "prevTab" | "newGroup" | "space:clean" | "space:terminal" | "space:clipboard";
 
 /**
- * Keyboard shortcuts handled in the page. On macOS the menu bar owns ⌘T, ⌘W, ⌘⇧[ ] and ⌃1/⌃2
+ * Keyboard shortcuts handled in the page. On macOS the menu bar owns ⌘T, ⌘W, ⌘⇧[ ] and ⌃1–⌃3
  * (built in Rust), so only ⌃Tab is left here. On Windows and Linux plain Ctrl+T/W/1 belong to the
  * shell (Ctrl+W deletes a word), so ours add Shift, as Windows Terminal and GNOME Terminal do.
  */
@@ -26,6 +26,8 @@ export function matchShortcut(e: KeyboardEvent): Action | undefined {
       return "space:clean";
     case "Digit2":
       return "space:terminal";
+    case "Digit3":
+      return "space:clipboard";
   }
   return undefined;
 }
@@ -41,6 +43,7 @@ export function shortcutLabel(action: Action): string {
       newGroup: "⌘⇧N",
       "space:clean": "⌃1",
       "space:terminal": "⌃2",
+      "space:clipboard": "⌃3",
     }[action];
   }
   return {
@@ -51,5 +54,6 @@ export function shortcutLabel(action: Action): string {
     newGroup: "Ctrl+Shift+G",
     "space:clean": "Ctrl+Shift+1",
     "space:terminal": "Ctrl+Shift+2",
+    "space:clipboard": "Ctrl+Shift+3",
   }[action];
 }
